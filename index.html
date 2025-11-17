@@ -1,0 +1,1009 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LEC Biotec - Digital Experiment Guide</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Use Inter font */
+        body {
+            font-family: 'Inter', sans-serif;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        /* Styles for A4 page printing, but flexible for web */
+        .page-container {
+            width: 100%;
+            max-width: 210mm; /* A4 width */
+            min-height: 297mm; /* A4 height */
+            padding: 20mm;
+            margin: 20px auto;
+            background: white;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.1);
+        }
+
+        /* Headings */
+        h1 {
+            font-size: 2.25rem;
+            font-weight: 700;
+            color: #1e3a8a; /* Dark blue */
+            margin-bottom: 0.5rem;
+        }
+
+        h2 {
+            font-size: 1.5rem;
+            font-weight: 600;
+            color: #1e3a8a;
+            margin-top: 2rem;
+            margin-bottom: 1rem;
+            border-bottom: 2px solid #93c5fd; /* Light blue border */
+            padding-bottom: 0.5rem;
+            page-break-after: avoid;
+        }
+
+        h3 {
+            font-size: 1.25rem;
+            font-weight: 600;
+            color: #1e40af; /* Medium blue */
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+            page-break-after: avoid;
+        }
+
+        /* Reusable component for safety warnings */
+        .safety-box {
+            border-left: 5px solid #ef4444; /* Red border */
+            background-color: #fee2e2; /* Light red background */
+            padding: 1rem;
+            margin-top: 1rem;
+            margin-bottom: 1rem;
+            border-radius: 0 8px 8px 0;
+            page-break-inside: avoid;
+        }
+
+        .safety-box-title {
+            font-weight: 700;
+            color: #b91c1c; /* Dark red */
+            font-size: 1.1rem;
+            margin-bottom: 0.5rem;
+        }
+
+        /* Reusable component for protocol */
+        .protocol-box {
+            border-left: 5px solid #2563eb; /* Blue border */
+            background-color: #dbeafe; /* Light blue background */
+            padding: 1rem;
+            margin: 2rem 0;
+            border-radius: 0 8px 8px 0;
+            page-break-inside: avoid;
+        }
+        
+        .protocol-box-title {
+            font-weight: 700;
+            color: #1e3a8a; /* Dark blue */
+            font-size: 1.25rem;
+            margin-bottom: 0.75rem;
+        }
+        
+        .protocol-steps {
+            list-style-type: decimal;
+            list-style-position: inside;
+            padding-left: 1.5rem;
+            line-height: 1.5;
+        }
+
+        /* Table of Contents */
+        .toc a {
+            display: block;
+            padding: 0.25rem 0;
+            color: #1d4ed8;
+            text-decoration: none;
+            font-weight: 500;
+        }
+        .toc a:hover {
+            text-decoration: underline;
+        }
+        .toc .grade-title {
+            font-weight: 700;
+            font-size: 1.1rem;
+            margin-top: 0.75rem;
+        }
+
+        /* Experiment Step List */
+        ol.steps {
+            list-style-type: decimal;
+            list-style-position: inside;
+            margin-left: 0.5rem;
+            line-height: 1.75;
+        }
+        ol.steps li {
+            margin-bottom: 0.5rem;
+        }
+        
+        /* Print-specific styles */
+        @media print {
+            body {
+                margin: 0;
+                padding: 0;
+                background: none;
+            }
+            .page-container {
+                width: 100%;
+                min-height: 0;
+                margin: 0;
+                padding: 15mm; /* Print margin */
+                box-shadow: none;
+                page-break-after: always;
+            }
+            .print-button, #api-key-section { display: none; } /* Hide API key section in print */
+            .ai-tools { display: none; } /* Hide AI tools in print */
+            h2, h3 { page-break-after: avoid; }
+            table, img, .safety-box, .protocol-box { page-break-inside: avoid; }
+        }
+
+    </style>
+    <!-- Load Inter font -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+
+    <!-- Gemini API JavaScript -->
+    <script>
+        // Store the API key in a global variable
+        let apiKey = "";
+
+        /**
+         * Saves the API key from the input field.
+         */
+        function saveApiKey() {
+            const input = document.getElementById('api-key-input');
+            apiKey = input.value;
+            if (apiKey) {
+                document.getElementById('api-key-status').classList.remove('hidden');
+                // Obfuscate the key in the input field for security
+                input.type = 'text';
+                input.value = '***************** Key Saved!';
+                input.disabled = true;
+                document.getElementById('save-key-button').disabled = true;
+
+            }
+        }
+
+        /**
+         * Formats the plain text response from Gemini into clean HTML.
+         * Converts newlines to <br> and basic markdown (like * lists) to HTML lists.
+         */
+        function formatResponse(text) {
+            // 1. Sanitize basic HTML tags (simple version)
+            let safeText = text.replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+            // 2. Convert **bold** to <strong>
+            safeText = safeText.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+
+            // 3. Convert * bullet points to <ul><li>...</li></ul>
+            // This regex looks for lines starting with * or -
+            safeText = safeText.replace(/^[ \t]*[\*-][ \t](.*)$/gm, (match, content) => {
+                return `<li class="list-disc list-inside ml-4">${content}</li>`;
+            });
+            // Wrap the generated <li> tags in <ul>
+            safeText = safeText.replace(/(<li.*<\/li>)/gs, (match) => `<ul>${match}</ul>`);
+            // Fix potential double-wrapping
+            safeText = safeText.replace(/<\/ul><ul>/g, '');
+
+            // 4. Convert newlines to <br> (do this after list conversion)
+            safeText = safeText.replace(/\n/g, '<br>');
+
+            return safeText;
+        }
+
+        /**
+         * Calls the Gemini API with a specific prompt and displays the result in an element.
+         * @param {string} prompt The prompt to send to the Gemini API.
+         * @param {string} outputElementId The ID of the div where the response should be displayed.
+         */
+        async function callGemini(prompt, outputElementId) {
+            const outputElement = document.getElementById(outputElementId);
+
+            // Check if API key is set
+            if (!apiKey) {
+                outputElement.innerHTML = '<p class="text-red-500 font-medium">Please enter your Google Gemini API Key at the top of the page to use this feature.</p>';
+                return;
+            }
+
+            // Show loading indicator
+            outputElement.innerHTML = '<p class="text-gray-600 font-medium">✨ Thinking... Please wait.</p>';
+
+            const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent?key=${apiKey}`;
+            
+            const systemPrompt = "You are a helpful teaching assistant for a primary school in Zimbabwe. Provide clear, concise, and age-appropriate answers. Format responses with paragraphs and bullet points for easy reading.";
+
+            const payload = {
+                contents: [{
+                    parts: [{ text: prompt }]
+                }],
+                systemInstruction: {
+                    parts: [{ text: systemPrompt }]
+                }
+            };
+
+            try {
+                // Use exponential backoff for retries
+                let response;
+                let delay = 1000;
+                for (let i = 0; i < 5; i++) {
+                    response = await fetch(apiUrl, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(payload)
+                    });
+
+                    if (response.status === 429) { // Throttling
+                        await new Promise(resolve => setTimeout(resolve, delay));
+                        delay *= 2;
+                    } else if (response.ok) {
+                        break; // Success
+                    } else {
+                        throw new Error(`API Error: ${response.status} ${response.statusText}`);
+                    }
+                }
+
+                if (!response.ok) {
+                    throw new Error(`API Error: ${response.status} ${response.statusText} after retries.`);
+                }
+
+                const result = await response.json();
+                
+                if (result.candidates && result.candidates.length > 0) {
+                    const text = result.candidates[0].content.parts[0].text;
+                    outputElement.innerHTML = formatResponse(text);
+                } else {
+                    let errorMessage = "Received an empty or invalid response from the API.";
+                    if (result.promptFeedback && result.promptFeedback.blockReason) {
+                        errorMessage = `Your prompt was blocked. Reason: ${result.promptFeedback.blockReason}`;
+                    }
+                    outputElement.innerHTML = `<p class="text-red-500 font-medium">${errorMessage}</p>`;
+                }
+
+            } catch (error) {
+                console.error('Gemini API call failed:', error);
+                outputElement.innerHTML = '<p class="text-red-500 font-medium">Error: Could not connect to Gemini. Please check your API key and internet connection.</p>';
+            }
+        }
+    </script>
+</head>
+
+
+<body class="bg-gray-100">
+
+    <!-- Print Button -->
+    <div class="max-w-4xl mx-auto p-4 text-right">
+        <button onclick="window.print()" class="print-button bg-blue-600 text-white px-6 py-2 rounded-lg shadow hover:bg-blue-700 transition">
+            Print or Save as PDF
+        </button>
+    </div>
+
+    <!-- Page Container -->
+    <div class="page-container">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <img src="LEC LOGO.jpg" alt="LEC Biotec Logo" class="w-48 mx-auto mb-4" onerror="this.src='https://placehold.co/256x100/003366/FFFFFF?text=LEC+Biotec'; this.onerror=null;">
+            <h1 class="text-4xl font-bold" style="color: #003366;">
+                LEC Biotec Digital Experiment Guide
+            </h1>
+            <p class="text-xl text-gray-600">
+                For Primary School Science (ZIMSEC Syllabus 2024-2030)
+            </p>
+        </header>
+
+        <!-- API Key Input Section -->
+        <div id="api-key-section" class="protocol-box bg-yellow-100 border-yellow-400">
+            <h2 class="protocol-box-title" style="border-bottom: none; margin: 0 0 0.75rem 0;">
+                ✨ Connect to Gemini AI
+            </h2>
+            <p class="mb-3">
+                To use the AI-powered features (like quizzes and explanations), please enter your Google Gemini API Key below. You can get a free key from Google AI Studio.
+            </p>
+            <div class="flex flex-col sm:flex-row sm:space-x-2">
+                <input type="password" id="api-key-input" class="flex-grow p-2 border rounded-lg" placeholder="Enter your Gemini API Key">
+                <button id="save-key-button" onclick="saveApiKey()" class="bg-blue-600 text-white px-4 py-2 rounded-lg hover:bg-blue-700 mt-2 sm:mt-0">
+                    Save Key
+                </button>
+            </div>
+            <p id="api-key-status" class="text-sm mt-2 text-green-700 font-medium hidden">
+                API Key saved! You can now use the ✨ AI Teacher's Assistant features below.
+            </p>
+        </div>
+
+
+        <!-- Mobile Lab Safety Protocol -->
+        <div class="protocol-box">
+            <h2 class="protocol-box-title" style="border-bottom: none; margin: 0 0 0.75rem 0;">
+                Mobile Lab Safety Protocol (Mandatory)
+            </h2>
+            <h3 class="font-bold text-lg text-blue-800 mb-2">Detailed Operating Procedure</h3>
+            <p class="mb-4">
+                Teachers must ensure the following protocol is strictly followed **before, during, and after** every experiment to maintain a safe and effective learning environment.
+            </p>
+            <ol class="protocol-steps">
+                <li>**Pre-Experiment Setup (Safety First):**
+                    <ul>
+                        <li>Ensure the mobile lab is placed on **even ground** to prevent instability.</li>
+                        <li>Engage the **brakes** on the wheels immediately to lock the lab in position.</li>
+                        <li>Check that the experiment surface is **clean** and dry before unpacking any materials.</li>
+                        <li>Verify that a supply of **clean water** is readily available for experiments and handwashing.</li>
+                    </ul>
+                </li>
+                <li>**During the Experiment (Active Safety):**
+                    <ul>
+                        <li>Instruct all students and observers to wear **safety goggles** for any activity involving liquids, chemicals, or heat.</li>
+                        <li>Maintain constant supervision, especially during demonstrations involving heat or sharp tools.</li>
+                    </ul>
+                </li>
+                <li>**Post-Experiment Teardown (Cleanliness & Maintenance):**
+                    <ul>
+                        <li>Gather all used apparatus, rinse them, and return them to their designated storage areas in the mobile lab.</li>
+                        <li>**You MUST empty the dirty/waste water basin immediately after every experiment.** Do not let dirty water stand.</li>
+                        <li>Wipe down all experiment surfaces, countertops, and accessible areas of the mobile lab with a damp cloth or disinfectant.</li>
+                        <li>Ensure all chemicals (like Iodine Solution) are sealed and stored securely before moving the lab.</li>
+                    </ul>
+                </li>
+            </ol>
+        </div>
+        
+        <!-- Table of Contents -->
+        <div class="toc mb-8">
+            <h2 id="toc">Table of Contents</h2>
+            <p class="grade-title">Grade 3</p>
+            <a href="#g3-sss">Experiment: Preparing a Salt and Sugar Solution (SSS)</a>
+            
+            <p class="grade-title">Grade 4</p>
+            <a href="#g4-filter">Experiment: Water Filtration</a>
+            <a href="#g4-states">Experiment: Testing States of Water</a>
+            <a href="#g4-combustion">Experiment: Conditions for Combustion (Fire)</a>
+
+            <p class="grade-title">Grade 5</p>
+            <a href="#g5-soil">Experiment: Extracting Soil Organisms</a>
+            <a href="#g5-preserve">Experiment: Food Preservation with Salt</a>
+            
+            <p class="grade-title">Grade 6</p>
+            <a href="#g6-germinate">Experiment: Germination Conditions</a>
+            <a href="#g6-circuits">Experiment: Building Electrical Circuits</a>
+            <a href="#g6-pad">Activity: Making a Reusable Sanitary Pad</a>
+            <a href="#g6-volume">Experiment: Measuring Volume with a Displacement Can</a>
+
+            <p class="grade-title">Grade 7</p>
+            <a href="#g7-starch">Experiment: Testing a Leaf for Starch</a>
+            <a href="#g7-lungs">Activity: Building a Lung Model</a>
+            <a href="#g7-phone">Activity: Building a String Telephone</a>
+        </div>
+
+        <!-- Grade 3 -->
+        <div id="g3">
+            <h2>Grade 3 Experiments</h2>
+            <h3 id="g3-sss">Experiment: Preparing a Salt and Sugar Solution (SSS)</h3>
+            <p class="mb-2"><strong>Syllabus Reference:</strong> 7.9 (Grade 3) Health and Hygiene</p>
+            <p class="mb-2"><strong>Objective:</strong> To learn how to prepare a simple oral rehydration solution.</p>
+
+            <h4 class="font-bold mt-4">Apparatus Needed (per group):</h4>
+            <ul class="list-disc list-inside">
+                <li>Clean Water (1 Litre) - *Teacher must provide*</li>
+                <li>Plastic Measuring Jug or 1L Bottle</li>
+                <li>Packet of Salt</li>
+                <li>Packet of Sugar</li>
+                <li>Plastic Spoons (one small, one large)</li>
+                <li>Clean Plastic Bowl or Jug</li>
+            </ul>
+            
+            <h4 class="font-bold mt-4">Step-by-Step Guide:</h4>
+            <ol class="steps">
+                <li>**Protocol Check:** Ensure all Mobile Lab Safety Protocols are followed.</li>
+                <li>Wash hands thoroughly with soap and clean water.</li>
+                <li>Pour 1 litre of clean, safe water into the large bowl or jug.</li>
+                <li>Measure **six (6) level small spoons** (teaspoons) of sugar. Add the sugar to the water. </li>
+                <li>Measure **half (1/2) a level small spoon** (teaspoon) of salt. Add the salt to the water. </li>
+                <li>Stir the mixture with a clean large spoon until both the salt and sugar have completely dissolved.</li>
+                <li>Explain to the students that this solution helps people who are sick with diarrhoea to get water and energy back into their bodies.</li>
+            </ol> <!-- Closed the ol tag here -->
+            
+            <div class="safety-box">
+                <p class="safety-box-title">Specific Safety Precautions</p>
+                <ul class="list-disc list-inside">
+                    <li>**DO NOT** allow students to drink the solution. This is for demonstration only.</li>
+                    <li>Ensure all spoons and bowls are cleaned before and after use.</li>
+                    <li>Ensure salt and sugar are not wasted or played with.</li>
+                    <li>Follow protocol for emptying waste water.</li>
+                </ul>
+            </div>
+
+            <!-- Gemini AI Tools -->
+            <div class="mt-6 p-4 bg-gray-50 rounded-lg shadow-inner ai-tools">
+                <h4 class="font-bold text-lg text-purple-800 mb-3">✨ AI Teacher's Assistant</h4>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="callGemini('Explain oral rehydration and why salt and sugar are used, in simple terms for a Grade 3 learner.', 'gemini-output-g3-sss')"
+                            class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
+                        ✨ Explain This Concept
+                    </button>
+                    <button onclick="callGemini('Generate two simple multiple-choice questions for Grade 3 learners to check their understanding of the SSS experiment.', 'gemini-output-g3-sss')"
+                            class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
+                        ✨ Generate Quiz Questions
+                    </button>
+                </div>
+                <div id="gemini-output-g3-sss" class="mt-4 p-4 bg-white rounded-lg border border-gray-200 min-h-[50px]">
+                    <!-- AI response will appear here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Grade 4 -->
+        <div id="g4">
+            <h2>Grade 4 Experiments</h2>
+            <h3 id="g4-filter">Experiment: Water Filtration</h3>
+            <p class="mb-2"><strong>Syllabus Reference:</strong> 7.20 (Grade 4) Environmental Awareness</p>
+            <p class="mb-2"><strong>Objective:</strong> To demonstrate how filters can clean dirty water.</p>
+
+            <h4 class="font-bold mt-4">Apparatus Needed (per group):</h4>
+            <ul class="list-disc list-inside">
+                <li>Plastic Beaker (250ml)</li>
+                <li>Plastic Filter Funnel</li>
+                <li>Filter Paper (1 sheet)</li>
+                <li>Clear Plastic Jar or Cup</li>
+                <li>A sample of "Dirty Water" (mix clean water with local soil/sand - *Teacher prepares*)</li>
+            </ul>
+            
+            <h4 class="font-bold mt-4">Step-by-Step Guide:</h4>
+            <ol class="steps">
+                <li>**Protocol Check:** Ensure all Mobile Lab Safety Protocols are followed.</li>
+                <li>Place the **plastic funnel** into the mouth of the clear plastic jar.</li>
+                <li>Fold the circular **filter paper** in half, and then in half again to make a cone. [Image of folding filter paper]</li>
+                <li>Open the cone (with three layers on one side and one on the other) and place it into the funnel.</li>
+                <li>Gently pour a small amount of clean water to wet the filter paper so it stays in place.</li>
+                <li>Place the beaker of **"dirty water"** next to the funnel setup. Have students observe how it looks (cloudy, brown, etc.).</li>
+                <li>Slowly pour the dirty water into the filter paper cone. Do not let it overflow the paper. </li>
+                <li>Observe the water that drips out into the clear jar. Compare its appearance to the original dirty water.</li>
+                <li>Discuss: Is the water clean? Is it safe to drink? (Answer: It is *cleaner*, but **not** safe to drink without boiling or chemical treatment).</li>
+            </ol>
+            
+            <div class="safety-box">
+                <p class="safety-box-title">Specific Safety Precautions</p>
+                <ul class="list-disc list-inside">
+                    <li>**DO NOT** allow students to drink any water used in this experiment.</li>
+                    <li>Plastic beakers are preferred.</li>
+                    <li>Wash hands after handling the soil and dirty water.</li>
+                    <li>Follow protocol for emptying waste water.</li>
+                </ul>
+            </div>
+
+            <!-- Gemini AI Tools -->
+            <div class="mt-6 p-4 bg-gray-50 rounded-lg shadow-inner ai-tools">
+                <h4 class="font-bold text-lg text-purple-800 mb-3">✨ AI Teacher's Assistant</h4>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="callGemini('Explain water filtration to a Grade 4 class. Why is the filtered water still not safe to drink?', 'gemini-output-g4-filter')"
+                            class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
+                        ✨ Explain This Concept
+                    </button>
+                    <button onclick="callGemini('How does this experiment relate to the big rivers in Zimbabwe, like the Zambezi or Limpopo, getting dirty (siltation)?', 'gemini-output-g4-filter')"
+                            class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
+                        ✨ Link to Heritage/Local Context
+                    </button>
+                    <button onclick="callGemini('Create a short, locally relevant problem-solving scenario for a Grade 4 class about contaminated well water, requiring them to use filtration knowledge.', 'gemini-output-g4-filter')"
+                            class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
+                        ✨ Real-World Problem Starter
+                    </button>
+                </div>
+                <div id="gemini-output-g4-filter" class="mt-4 p-4 bg-white rounded-lg border border-gray-200 min-h-[50px]">
+                    <!-- AI response will appear here -->
+                </div>
+            </div>
+
+            <h3 id="g4-states">Experiment: Testing States of Water</h3>
+            <p class="mb-2"><strong>Syllabus Reference:</strong> 7.20 (Grade 4) Environmental Awareness</p>
+            <p class="mb-2"><strong>Objective:</strong> To observe water changing between solid, liquid, and gas.</p>
+            <p class="mb-2 italic">Note: This requires a heat source (teacher only) and a freezer (prepared in advance).</p>
+
+            <h4 class="font-bold mt-4">Apparatus Needed:</h4>
+            <ul class="list-disc list-inside">
+                <li>Ice Trays (to make ice cubes in advance)</li>
+                <li>Plastic Beaker (250ml)</li>
+                <li>Heat source (e.g., electric kettle or hot plate) - **TEACHER DEMONSTRATION ONLY**</li>
+                <li>A metal plate or tray (for condensation)</li>
+            </ul>
+            
+            <h4 class="font-bold mt-4">Step-by-Step Guide:</h4>
+            <ol class="steps">
+                <li>**Protocol Check:** Ensure all Mobile Lab Safety Protocols are followed.</li>
+                <li>**Solid to Liquid (Melting):** Place an **ice cube** in a plastic beaker. Have students observe it over 10-15 minutes. It melts from a solid (ice) into a liquid (water). </li>
+                <li>**Liquid to Gas (Evaporation):** **(TEACHER ONLY)** Pour a small amount of water into a kettle or a beaker on a hot plate. Turn it on. Students will observe **steam** (water vapour, a gas) rising as the water boils.</li>
+                <li>**Gas to Liquid (Condensation):** **(TEACHER ONLY)** Carefully hold a cool **metal tray** over the steam (gas). Students will observe small droplets of liquid water forming on the tray. Explain this is condensation. </li>
+            </ol>
+            
+            <div class="safety-box">
+                <p class="safety-box-title">Specific Safety Precautions</p>
+                <ul class="list-disc list-inside">
+                    <li>**EXTREME CAUTION** with boiling water and heat sources. This part **MUST** be a teacher-only demonstration.</li>
+                    <li>Students must maintain a safe distance from the hot plate or kettle.</li>
+                    <li>Risk of burns from steam and hot surfaces.</li>
+                </ul>
+            </div>
+
+            <h3 id="g4-combustion">Experiment: Conditions for Combustion (Fire)</h3>
+            <p class="mb-2"><strong>Syllabus Reference:</strong> 7.22 (Grade 4) Energy and Fuels</p>
+            <p class="mb-2"><strong>Objective:</strong> To show that fire needs oxygen (air) to burn.</p>
+
+            <h4 class="font-bold mt-4">Apparatus Needed:</h4>
+            <ul class="list-disc list-inside">
+                <li>Candles (small) **(x3)**</li>
+                <li>Candle Holders or a safe base (e.g., metal tray)</li>
+                <li>Matches or Lighter - **TEACHER ONLY**</li>
+                <li>Clear Glass Jars (one small, one large) - *Teacher must provide*</li>
+            </ul>
+            
+            <h4 class="font-bold mt-4">Step-by-Step Guide:</h4>
+            <ol class="steps">
+                <li>**Protocol Check:** Ensure all Mobile Lab Safety Protocols are followed.</li>
+                <li>**(TEACHER ONLY)** Light three **candles** and fix them securely to the holders/tray. Ask students what fire needs. </li>
+                <li>**Test 1:** Place the **large jar** over one candle. Students observe. The flame will go out, but slowly.</li>
+                <li>**Test 2:** Place the **small jar** over the second candle. Students observe. The flame will go out much more quickly. (Why? Less air).</li>
+                <li>**Test 3:** Leave the third candle uncovered as a "control." It stays lit.</li>
+                <li>Discuss the results: Fire needs **air (oxygen)** to burn. When the oxygen in the jar was used up, the fire went out. </li>
+            </ol>
+            
+            <div class="safety-box">
+                <p class="safety-box-title">Specific Safety Precautions</p>
+                <ul class="list-disc list-inside">
+                    <li>**FIRE RISK.** This **MUST** be a teacher-only demonstration.</li>
+                    <li>Keep flammable materials (paper, hair, clothing) away from the flames.</li>
+                    <li>Have a fire blanket or water nearby.</li>
+                    <li>The glass jars will become hot. Do not touch them until they have cooled.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Grade 5 -->
+        <div id="g5">
+            <h2>Grade 5 Experiments</h2>
+            <h3 id="g5-soil">Experiment: Extracting Soil Organisms</h3>
+            <p class="mb-2"><strong>Syllabus Reference:</strong> 7.28 (Grade 5) Environmental Awareness</p>
+            <p class="mb-2"><strong>Objective:</strong> To safely observe the small animals living in soil.</p>
+
+            <h4 class="font-bold mt-4">Apparatus Needed (per group):</h4>
+            <ul class="list-disc list-inside">
+                <li>Digging Tool (Plastic Trowel)</li>
+                <li>Plastic Buckets (or large jars)</li>
+                <li>Magnifying Glass</li>
+                <li>A sample of local soil (from a shady, damp area if possible) - *Students/Teacher provide*</li>
+                <li>White paper or a white tray</li>
+            </ul>
+            
+            <h4 class="font-bold mt-4">Step-by-Step Guide:</h4>
+            <ol class="steps">
+                <li>**Protocol Check:** Ensure all Mobile Lab Safety Protocols are followed.</li>
+                <li>Go outside and collect a **soil sample** using the trowel. Place it in the bucket.</li>
+                <li>Bring the soil sample to the mobile lab.</li>
+                <li>Spread a small amount of the soil onto the **white paper or tray**. </li>
+                <li>Observe the soil closely for a few minutes. Look for any movement.</li>
+                <li>Use the **magnifying glass** to get a closer look.</li>
+                <li>Identify any organisms you see (e.g., ants, earthworms, termites, beetles, "white grubs"). </li>
+                <li>Discuss the importance of these animals: They help break down dead leaves and keep the soil healthy.</li>
+                <li>**Clean-up:** Carefully return the soil and any organisms to the place you found them.</li>
+            </ol>
+            
+            <div class="safety-box">
+                <p class="safety-box-title">Specific Safety Precautions</p>
+                <ul class="list-disc list-inside">
+                    <li>**Wash hands** thoroughly with soap and water after handling soil.</li>
+                    <li>Do not touch insects or organisms with bare hands if you don't know what they are.</li>
+                    <li>Be gentle with any organisms found. Return them to their habitat.</li>
+                </ul>
+            </div>
+
+            <h3 id="g5-preserve">Experiment: Food Preservation with Salt</h3>
+            <p class="mb-2"><strong>Syllabus Reference:</strong> 7.26 (Grade 5) Food and Nutrition</p>
+            <p class="mb-2"><strong>Objective:</strong> To understand how salt (indigenous method) preserves food.</p>
+            <p class="mb-2 italic">Note: This is a multi-day observation experiment.</p>
+
+            <h4 class="font-bold mt-4">Apparatus Needed (per group):</h4>
+            <ul class="list-disc list-inside">
+                <li>Packet of Salt</li>
+                <li>Plastic Spoons</li>
+                <li>Clear Plastic Jars or Petri Dishes (x2)</li>
+                <li>Slices of a vegetable (e.g., tomato, cucumber) or fruit (e.g., apple) - *Teacher provides*</li>
+            </ul>
+            
+            <h4 class="font-bold mt-4">Step-by-Step Guide:</h4>
+            <ol class="steps">
+                <li>**Protocol Check:** Ensure all Mobile Lab Safety Protocols are followed.</li>
+                <li>Label the two jars: "Salt" and "No Salt" (Control).</li>
+                <li>Place one slice of the vegetable/fruit into the "No Salt" jar. Put the lid on.</li>
+                <li>Place the other slice into the **"Salt" jar**.</li>
+                <li>Cover this slice completely with salt. Use the spoon to pack it on. Put the lid on. </li>
+                <li>Place both jars in a safe place away from direct sunlight.</li>
+                <li>Observe the jars every day for one week. Write down the changes.</li>
+                <li>**Expected Result:** The "No Salt" slice will grow mould, rot, and smell bad. The "Salt" slice will dry out but will not grow mould.</li>
+                <li>Discuss: Salt draws all the water out of the food (and out of germs), which stops it from rotting.</li>
+            </ol>
+            
+            <div class="safety-box">
+                <p class="safety-box-title">Specific Safety Precautions</p>
+                <ul class="list-disc list-inside">
+                    <li>**DO NOT EAT** any food used in this experiment.</li>
+                    <li>Wash hands before and after handling the food and salt.</li>
+                    <li>At the end of the experiment, throw away the contents of the jars. Do not open the "No Salt" jar if it looks very mouldy.</li>
+                </ul>
+            </div>
+
+            <!-- Gemini AI Tools -->
+            <div class="mt-6 p-4 bg-gray-50 rounded-lg shadow-inner ai-tools">
+                <h4 class="font-bold text-lg text-purple-800 mb-3">✨ AI Teacher's Assistant</h4>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="callGemini('Explain how salt stops food from rotting, for a Grade 5 learner.', 'gemini-output-g5-preserve')"
+                            class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
+                        ✨ Explain This Concept
+                    </button>
+                    <button onclick="callGemini('What are some traditional Zimbabwean heritage-based ways of preserving food besides salt? (e.g., drying vegetables, smoking meat, etc.)', 'gemini-output-g5-preserve')"
+                            class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
+                        ✨ Link to Heritage
+                    </button>
+                </div>
+                <div id="gemini-output-g5-preserve" class="mt-4 p-4 bg-white rounded-lg border border-gray-200 min-h-[50px]">
+                    <!-- AI response will appear here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Grade 6 -->
+        <div id="g6">
+            <h2>Grade 6 Experiments</h2>
+            <h3 id="g6-germinate">Experiment: Germination Conditions</h3>
+            <p class="mb-2"><strong>Syllabus Reference:</strong> 7.35 (Grade 6) Crops, Plants and Animals</p>
+            <p class="mb-2"><strong>Objective:</strong> To test the conditions needed for a seed to germinate (air, warmth, moisture).</p>
+
+            <h4 class="font-bold mt-4">Apparatus Needed (per group):</h4>
+            <ul class="list-disc list-inside">
+                <li>Petri Dishes or small clear jars (x4)</li>
+                <li>Packets of Seeds (Beans)</li>
+                <li>Cotton Wool</li>
+                <li>Water</li>
+            </ul>
+            
+            <h4 class="font-bold mt-4">Step-by-Step Guide:</h4>
+            <ol class="steps">
+                <li>**Protocol Check:** Ensure all Mobile Lab Safety Protocols are followed.</li>
+                <li>Label four dishes:
+                    <br>1. "Water + Air + Warmth" (The Control)
+                    <br>2. "No Water"
+                    <br>3. "No Air"
+                    <br>4. "No Warmth" (Cold)
+                </li>
+                <li>**Dish 1 (Control):** Place 3-4 seeds on a piece of damp (not soaking) **cotton wool**. Put the lid on loosely. Keep in a warm, dark place. </li>
+                <li>**Dish 2 (No Water):** Place 3-4 seeds on a piece of *dry* cotton wool. Put the lid on loosely. Keep with Dish 1.</li>
+                <li>**Dish 3 (No Air):** Place 3-4 seeds on a piece of damp cotton wool. Add water until the seeds are *completely* covered (no air). Keep with Dish 1.</li>
+                <li>**Dish 4 (No Warmth):** Place 3-4 seeds on a piece of damp cotton wool. Put the lid on loosely. Place in a cold place (e.g., a refrigerator).</li>
+                <li>Observe the dishes every day for a week. Re-dampen the cotton wool in Dish 1 and 4 if needed. [Image of bean seed germination stages]</li>
+                <li>**Result:** Only the seeds in Dish 1 should germinate properly.</li>
+            </ol>
+            
+            <div class="safety-box">
+                <p class="safety-box-title">Specific Safety Precautions</p>
+                <ul class="list-disc list-inside">
+                    <li>Wash hands before and after handling seeds.</li>
+                    <li>If any seeds grow mould, do not touch them. Alert the teacher.</li>
+                </ul>
+            </div>
+
+            <!-- Gemini AI Tools -->
+            <div class="mt-6 p-4 bg-gray-50 rounded-lg shadow-inner ai-tools">
+                <h4 class="font-bold text-lg text-purple-800 mb-3">✨ AI Teacher's Assistant</h4>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="callGemini('My germination experiment didn\'t work. All the seeds in Dish 1 (the control) went mouldy instead of sprouting. What are two likely reasons this happened?', 'gemini-output-g6-germinate')"
+                            class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
+                        ✨ Troubleshoot Experiment
+                    </button>
+                    <button onclick="callGemini('Generate 3 multiple-choice questions for Grade 6 learners based on the results of the germination experiment.', 'gemini-output-g6-germinate')"
+                            class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
+                        ✨ Generate Quiz Questions
+                    </button>
+                </div>
+                <div id="gemini-output-g6-germinate" class="mt-4 p-4 bg-white rounded-lg border border-gray-200 min-h-[50px]">
+                    <!-- AI response will appear here -->
+                </div>
+            </div>
+
+            <h3 id="g6-circuits">Experiment: Building Electrical Circuits</h3>
+            <p class="mb-2"><strong>Syllabus Reference:</strong> 7.38 (Grade 6) Energy and Fuels</p>
+            <p class="mb-2"><strong>Objective:</strong> To build simple series and parallel circuits.</p>
+
+            <h4 class="font-bold mt-4">Apparatus Needed (per group):</h4>
+            <ul class="list-disc list-inside">
+                <li>Electrical Circuit Kit:
+                    <ul>
+                        <li>(x1) Battery Holder</li>
+                        <li>(x2) Batteries (D-Cell)</li>
+                        <li>(x1) Simple Switch</li>
+                        <li>(x2) Bulb Holders</li>
+                        <li>(x2) Low-voltage Light Bulbs</li>
+                        <li>(x4) Insulated Wires with Alligator Clips</li>
+                    </ul>
+                </li>
+            </ul>
+            
+            <h4 class="font-bold mt-4">Step-by-Step Guide:</h4>
+            <ol class="steps">
+                <li>**Protocol Check:** Ensure all Mobile Lab Safety Protocols are followed.</li>
+                <li>**Simple Circuit:**
+                    <br>a. Connect a wire from the red (+) terminal of the battery holder to one side of the switch.
+                    <br>b. Connect another wire from the other side of the switch to one side of a bulb holder.
+                    <br>c. Connect a third wire from the other side of the bulb holder to the black (-) terminal of the battery holder.
+                    <br>d. Close the switch. The bulb should light up! This is a complete circuit. [Image of a simple electrical circuit diagram]
+                </li>
+                <li>**Series Circuit:**
+                    <br>a. Build the simple circuit again, but this time, connect the two bulbs *one after another* in the same loop. [Image of series circuit diagram]
+                    <br>b. Close the switch. Observe the bulbs (they will both be dim).
+                    <br>c. Unscrew one bulb. What happens? (The other bulb goes out, because the circuit is broken).
+                </li>
+                <li>**Parallel Circuit:**
+                    <br>a. Connect each bulb in its *own separate loop* back to the battery. [Image of parallel circuit diagram]
+                    <br>b. Close the switch. Observe the bulbs (they will both be bright).
+                    <br>c. Unscrew one bulb. What happens? (The other bulb stays lit, because its circuit is still complete).
+                </li>
+            </ol>
+            
+            <div class="safety-box">
+                <p class="safety-box-title">Specific Safety Precautions</p>
+                <ul class="list-disc list-inside">
+                    <li>Use only low-voltage batteries (e.g., 1.5V or 3V).</li>
+                    <li>Do not connect the red (+) and black (-) terminals directly with a wire (a "short circuit"). This will make the battery and wire very hot.</li>
+                    <li>Bulbs may become warm, but should not be hot.</li>
+                </ul>
+            </div>
+
+            <!-- Gemini AI Tools -->
+            <div class="mt-6 p-4 bg-gray-50 rounded-lg shadow-inner ai-tools">
+                <h4 class="font-bold text-lg text-purple-800 mb-3">✨ AI Teacher's Assistant</h4>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="callGemini('Explain the difference between a series and a parallel circuit for a Grade 6 learner, using the example of holiday lights.', 'gemini-output-g6-circuits')"
+                            class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
+                        ✨ Explain This Concept
+                    </button>
+                    <button onclick="callGemini('Generate 3 quiz questions (e.g., multiple choice, true/false) for Grade 6 about the differences they observed between series and parallel circuits.', 'gemini-output-g6-circuits')"
+                            class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
+                        ✨ Generate Quiz Questions
+                    </button>
+                    <button onclick="callGemini('Challenge a high-ability Grade 6 student by asking them to apply circuit knowledge to design the wiring for two rooms in a house (using parallel).', 'gemini-output-g6-circuits')"
+                            class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
+                        ✨ Challenge Activity
+                    </button>
+                    <button onclick="callGemini('Create a short case study for a Grade 6 class about why the lights and the radio don\'t work when the borehole pump breaks down (linking series circuits to real-world power distribution).', 'gemini-output-g6-circuits')"
+                            class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
+                        ✨ Real-World Problem Starter
+                    </button>
+                </div>
+                <div id="gemini-output-g6-circuits" class="mt-4 p-4 bg-white rounded-lg border border-gray-200 min-h-[50px]">
+                    <!-- AI response will appear here -->
+                </div>
+            </div>
+
+            <h3 id="g6-pad">Activity: Making a Reusable Sanitary Pad</h3>
+            <p class="mb-2"><strong>Syllabus Reference:</strong> 7.33 (Grade 6) Health and Hygiene</p>
+            <p class="mb-2"><strong>Objective:</strong> To learn how to create a hygienic, reusable sanitary pad.</p>
+            
+            <h4 class="font-bold mt-4">Apparatus Needed (per group):</h4>
+            <ul class="list-disc list-inside">
+                <li>Reusable Pad Kit (Needles & Thread)</li>
+                <li>Fleece Material (for the top layer)</li>
+                <li>Waterproof Material (for the bottom layer)</li>
+                <li>Absorbent material (e.g., cotton towel, more fleece) - *Teacher provides*</li>
+                <li>Paper and pencil (for template)</li>
+                <li>Scissors - *Teacher provides*</li>
+            </ul>
+            
+            <h4 class="font-bold mt-4">Step-by-Step Guide:</h4>
+            <ol class="steps">
+                <li>**Protocol Check:** Ensure all Mobile Lab Safety Protocols are followed.</li>
+                <li>Draw a pad shape (with wings) on paper to create a template. </li>
+                <li>Use the template to cut out:
+                    <br>- 1 piece of Waterproof material (bottom layer)
+                    <br>- 1 piece of Fleece material (top layer)
+                    <br>- 2-3 pieces of Absorbent material (core layers)
+                </li>
+                <li>Stack the layers in the correct order: Waterproof (bottom), Absorbent (middle), Fleece (top). </li>
+                <li>Using the needle and thread, carefully sew all the layers together around the edges.</li>
+                <li>Ensure the stitching is strong. A "blanket stitch" or a simple "running stitch" works well.</li>
+                <li>A button or snap can be added to the wings to fasten it.</li>
+                <li>Discuss care: Must be washed with soap and cold water, then dried in the sun (which helps sterilise it).</li>
+            </ol>
+            
+            <div class="safety-box">
+                <p class="safety-box-title">Specific Safety Precautions</p>
+                <ul class="list-disc list-inside">
+                    <li>Be careful when using sharp needles and scissors.</li>
+                    <li>This activity requires care and attention.</li>
+                </ul>
+            </div>
+
+            <h3 id="g6-volume">Experiment: Measuring Volume with a Displacement Can</h3>
+            <p class="mb-2"><strong>Syllabus Reference:</strong> 7.37 (Grade 6) Tools, Equipment and Implements</p>
+            <p class="mb-2"><strong>Objective:</strong> To measure the volume of an irregular solid (like a stone).</p>
+            
+            <h4 class="font-bold mt-4">Apparatus Needed (per group):</h4>
+            <ul class="list-disc list-inside">
+                <li>Displacement Can (Eureka Can)</li>
+                <li>Measuring Cylinder (100ml)</li>
+                <li>A small, irregular object (e.g., a smooth stone, a potato piece) - *Teacher provides*</li>
+                <li>Water</li>
+                <li>Tray or shallow basin (to catch spills)</li>
+            </ul>
+            
+            <h4 class="font-bold mt-4">Step-by-Step Guide:</h4>
+            <ol class="steps">
+                <li>**Protocol Check:** Ensure all Mobile Lab Safety Protocols are followed.</li>
+                <li>Place the **displacement can** on the tray.</li>
+                <li>Fill the can with **water** until water just starts to drip from the spout. Wait for it to stop dripping. </li>
+                <li>Place the empty, dry **measuring cylinder** under the spout.</li>
+                <li>Gently lower the **irregular object** (e.g., the stone) into the can. Do not splash.</li>
+                <li>Water will be *displaced* by the object and flow out the spout into the measuring cylinder.</li>
+                <li>Wait for the water to stop dripping.</li>
+                <li>Read the volume of water in the measuring cylinder. (e.g., 25ml).</li>
+                <li>**Conclusion:** The volume of the water displaced is equal to the volume of the object. So, the stone's volume is 25cm³. (1ml = 1cm³). [Image of measuring cylinder reading]</li>
+            </ol>
+            
+            <div class="safety-box">
+                <p class="safety-box-title">Specific Safety Precautions</p>
+                <ul class="list-disc list-inside">
+                    <li>Wipe up any spilled water immediately to prevent slips.</li>
+                    <li>Follow protocol for emptying waste water.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Grade 7 -->
+        <div id="g7">
+            <h2>Grade 7 Experiments</h2>
+            <h3 id="g7-starch">Experiment: Testing a Leaf for Starch</h3>
+            <p class="mb-2"><strong>Syllabus Reference:</strong> 7.43 (Grade 7) Crops, Plants and Animals</p>
+            <p class="mb-2"><strong>Objective:</strong> To prove that photosynthesis (food making) creates starch in leaves.</p>
+
+            <div class="safety-box" style="border-left-color: #f59e0b; background-color: #fef3c7;">
+                <p class="safety-box-title" style="color: #b45309;">**MAJOR SAFETY WARNING: TEACHER DEMONSTRATION ONLY**</p>
+                <p>This experiment requires **Methylated Spirit** (or ethanol) and **boiling water**. It is a significant **FIRE and BURN HAZARD**. It **MUST** be performed by the teacher, preferably outdoors or in a highly ventilated area, with a fire blanket or extinguisher ready. Students must observe from a safe distance.</p>
+            </div>
+
+            <h4 class="font-bold mt-4">Apparatus Needed (Teacher Demo):</h4>
+            <ul class="list-disc list-inside">
+                <li>A healthy green leaf (left in sun for 24h)</li>
+                <li>Methylated Spirit (HIGHLY FLAMMABLE)</li>
+                <li>Iodine Solution (in dropper bottle)</li>
+                <li>Heat Source (hot plate, kettle)</li>
+                <li>(x2) Plastic or Glass Beakers (250ml)</li>
+                <li>Plastic Test Tube (or small jar)</li>
+                <li>Petri Dish or white tile</li>
+                <li>Tongs or forceps</li>
+            </ul>
+            
+            <h4 class="font-bold mt-4">Step-by-Step Guide (Teacher Demo):</h4>
+            <ol class="steps">
+                <li>**Protocol Check:** Ensure all Mobile Lab Safety Protocols are followed.</li>
+                <li>**Step 1: Kill the leaf.** Place the leaf in a beaker of boiling water for 1-2 minutes. This stops all chemical reactions. Remove with tongs.</li>
+                <li>**Step 2: Remove Chlorophyll.** Turn OFF the heat source. Place the leaf into the test tube and cover it with Methylated Spirit. </li>
+                <li>Place the test tube *into* the beaker of hot water (this creates a safe "water bath"). The spirit will heat up and boil gently, drawing the green chlorophyll out of the leaf. The leaf will turn pale/white.</li>
+                <li>**Step 3: Soften the leaf.** Remove the leaf from the spirit (which is now green) and dip it back into the hot water for a few seconds to soften it.</li>
+                <li>**Step 4: Test for Starch.** Spread the pale leaf flat on the white tile or Petri dish.</li>
+                <li>Add a few drops of **Iodine Solution**. </li>
+                <li>**Observation:** The leaf will turn a **blue-black** colour. </li>
+                <li>**Conclusion:** Iodine turns blue-black in the presence of starch. This proves the leaf made starch during photosynthesis.</li>
+            </ol>
+            
+            <div class="safety-box">
+                <p class="safety-box-title">Specific Safety Precautions</p>
+                <ul class="list-disc list-inside">
+                    <li>**FIRE HAZARD:** Methylated spirit is flammable. **NEVER** heat it over an open flame. Turn off all flames/heat before opening the bottle.</li>
+                    <li>**BURN HAZARD:** Boiling water is dangerous.</li>
+                    <li>Perform in a well-ventilated area.</li>
+                    <li>Wear safety goggles and gloves.</li>
+                </ul>
+            </div>
+            
+            <!-- Gemini AI Tools -->
+            <div class="mt-6 p-4 bg-gray-50 rounded-lg shadow-inner ai-tools">
+                <h4 class="font-bold text-lg text-purple-800 mb-3">✨ AI Teacher's Assistant</h4>
+                <div class="flex flex-wrap gap-2">
+                    <button onclick="callGemini('Explain the process of photosynthesis to a Grade 7 learner in simple, clear steps.', 'gemini-output-g7-starch')"
+                            class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
+                        ✨ Explain Photosynthesis
+                    </button>
+                    <button onclick="callGemini('Why did we have to use the dangerous methylated spirit in the starch test? What did it do? And why did the leaf turn blue-black?', 'gemini-output-g7-starch')"
+                            class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
+                        ✨ Explain the "Why"
+                    </button>
+                    <button onclick="callGemini('Generate 3 short-answer quiz questions for Grade 7 to assess their understanding of the photosynthesis experiment.', 'gemini-output-g7-starch')"
+                            class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
+                        ✨ Generate Quiz Questions
+                    </button>
+                    <button onclick="callGemini('Simplify the explanation of the photosynthesis experiment for a Grade 5 learner who is struggling with the chemical names.', 'gemini-output-g7-starch')"
+                            class="bg-purple-600 text-white px-4 py-2 rounded-lg text-sm hover:bg-purple-700 transition">
+                        ✨ Simplify for Younger Learners
+                    </button>
+                </div>
+                <div id="gemini-output-g7-starch" class="mt-4 p-4 bg-white rounded-lg border border-gray-200 min-h-[50px]">
+                    <!-- AI response will appear here -->
+                </div>
+            </div>
+
+            <h3 id="g7-lungs">Activity: Building a Lung Model</h3>
+            <p class="mb-2"><strong>Syllabus Reference:</strong> 7.41 (Grade 7) Health and Hygiene</p>
+            <p class="mb-2"><strong>Objective:</strong> To demonstrate how the diaphragm makes the lungs inflate and deflate.</p>
+
+            <h4 class="font-bold mt-4">Apparatus Needed (per group):</h4>
+            <ul class="list-disc list-inside">
+                <li>(x1) Large clear plastic bottle (e.g., 2L) with bottom cut off - *Teacher prepares*</li>
+                <li>(x2) Small Balloons (the "lungs")</li>
+                <li>(x1) Large Balloon (the "diaphragm")</li>
+                <li>(x1) Y-shaped Rubber Tube or 2 Straws taped into a Y</li>
+                <li>Modelling clay or sticky tack</li>
+            </ul>
+            
+            <h4 class="font-bold mt-4">Step-by-Step Guide:</h4>
+            <ol class="steps">
+                <li>**Protocol Check:** Ensure all Mobile Lab Safety Protocols are followed.</li>
+                <li>Attach the two small balloons to the two arms of the Y-tube. Secure them tightly (e.g., with rubber bands or tape).</li>
+                <li>Place the "lungs" inside the bottle, pushing the single end of the Y-tube up through the bottle's neck. </li>
+                <li>Use the modelling clay to create an airtight seal around the tube in the bottle's neck.</li>
+                <li>Cut the neck off the large balloon. Stretch the large balloon over the *open bottom* of the cut-off bottle. This is the **"diaphragm."** </li>
+                <li>**Test:** Hold the bottle. **Pull down** gently on the centre of the large balloon (diaphragm). The small balloons (lungs) will inflate! </li>
+                <li>**Test:** **Push up** gently on the diaphragm. The small balloons (lungs) will deflate.</li>
+                <li>Discuss: This is how we breathe. The diaphragm muscle pulls down, air rushes in. The muscle pushes up, air is pushed out.</li>
+            </ol>
+            
+            <div class="safety-box">
+                <p class="safety-box-title">Specific Safety Precautions</p>
+                <ul class="list-disc list-inside">
+                    <li>Teacher must prepare the plastic bottles in advance, as cutting them can be difficult and sharp.</li>
+                    <li>Be careful not to inhale or swallow balloons.</li>
+                </ul>
+            </div>
+
+            <h3 id="g7-phone">Activity: Building a String Telephone</h3>
+            <p class="mb-2"><strong>Syllabus Reference:** 7.46 (Grade 7) Energy and Fuels</p>
+            <p class="mb-2">**Objective:** To demonstrate that sound energy can travel through solids.</p>
+            
+            <h4 class="font-bold mt-4">Apparatus Needed (per group):</h4>
+            <ul class="list-disc list-inside">
+                <li>(x2) Tin Cans or strong Paper/Plastic Cups</li>
+                <li>(x1) Roll of String (5-10 metres long)</li>
+                <li>A nail or sharp pencil (to make holes) - *Teacher use*</li>
+            </ul>
+            
+            <h4 class="font-bold mt-4">Step-by-Step Guide:</h4>
+            <ol class="steps">
+                <li>**Protocol Check:** Ensure all Mobile Lab Safety Protocols are followed.</li>
+                <li>**TEACHER ONLY:** Carefully poke a small hole in the centre of the bottom of each of the two cans/cups.</li>
+                <li>Thread one end of the string through the hole in one can. Tie a large knot on the inside so it won't pull out.</li>
+                <li>Thread the other end of the string through the second can. Tie a large knot on the inside.</li>
+                <li>Two students take the **"telephones"** and walk apart until the **string is tight** (this is the most important step). </li>
+                <li>One student talks *into* their can while the other student listens *at their can*.</li>
+                <li>Switch roles.</li>
+                <li>**Observation:** You can hear the voice clearly through the string.</li>
+                <li>**Conclusion:** Sound energy travels from the voice, makes the can vibrate, travels as a vibration along the *solid string*, makes the other can vibrate, and is heard by the ear.</li>
+            </ol>
+            
+            <div class="safety-box">
+                <p class="safety-box-title">Specific Safety Precautions</p>
+                <ul class="list-disc list-inside">
+                    <li>Teacher should make the holes to avoid injury.</li>
+                    <li>If using tin cans, check for any sharp edges around the rim and cover them with tape if necessary.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- Footer -->
+        <footer class="text-center mt-12 pt-4 border-t">
+            <p class="text-gray-700 font-semibold">LEC Biotec | Infinite Possibilities</p>
+        </footer>
+
+    </div>
+    <!-- End Page Container -->
+
+</body>
+
+</html>
